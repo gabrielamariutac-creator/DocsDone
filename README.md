@@ -1,6 +1,6 @@
-# Grant DEVELOP: decont și memoriu
+# DocsDone
 
-Aplicație web care completează automat **Decontul de cheltuieli** și **Memoriul justificativ (Grant DEVELOP, Universitatea de Vest din Timișoara)** pornind de la facturi, chitanțe și dovezi de plată.
+Aplicație web care completează automat **Decontul de cheltuieli** și **Memoriul justificativ (Grant DEVELOP - deocamdată)** pornind de la facturi, chitanțe și dovezi de plată.
 
 Funcționează în browser, pe calculator și pe telefon. Nu are nevoie de cont și nu trimite actele nicăieri: totul se procesează local, în browser.
 
