@@ -40,6 +40,7 @@ section{background:var(--soft);border-radius:14px;padding:20px}
 .btn{font:600 15px Inter,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
 .btn.pri{background:var(--red);border-color:var(--red);color:#fff}
 .btn.dark{background:var(--ink);color:var(--bg)}
+.keybox{margin:12px 0;padding:10px 14px;border:1px dashed var(--ink);border-radius:10px}.keybox summary{cursor:pointer;font-weight:600}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .stack-btn{display:grid;gap:8px;margin-top:14px}
@@ -177,6 +178,11 @@ tr.off td{opacity:.5}
   <label style="margin-top:12px">Ce vrei să subliniezi în aviz (opțional)<textarea data-k="memoriu.idei" style="min-height:70px" placeholder="ex. prezint lucrarea „…”; tema tezei de doctorat; legătura cu cursul de …"></textarea></label>
   <div class="toolbar" style="margin-top:16px"><h3 style="margin:0">AVIZ DE OPORTUNITATE</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="genAviz">Redactează cu Claude</button><button class="btn" id="stopAviz" hidden>Oprește</button><button class="btn" id="tplAviz">Completează automat</button></div></div>
+  <details id="keyBox" class="keybox" hidden><summary>Scrie avizul cu AI folosind cheia ta Anthropic (opțional)</summary>
+    <p class="note">Fără cheie, „Completează automat” scrie avizul după un model fix. Cu o cheie API Anthropic proprie (console.anthropic.com → API Keys), textul îl scrie Claude. Cheia rămâne doar în acest browser, pe acest dispozitiv, și se trimite numai la api.anthropic.com. Costul (câțiva cenți pe aviz) se plătește din contul tău Anthropic. Nu folosi cheia pe un calculator public.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" style="flex:1;min-width:220px"><button class="btn" id="keySave">Salvează cheia</button><button class="btn" id="keyDel">Șterge cheia</button></div>
+    <p class="note" id="keyState"></p>
+  </details>
   <textarea id="aviz" data-k="memoriu.aviz" style="min-height:300px" placeholder="Textul avizului (maximum o pagină). Apasă „Redactează cu Claude” după ce ai încărcat actele."></textarea>
   <p class="count" id="avizCount"></p>
 </section>
@@ -919,7 +925,7 @@ function storeRates(xml) {
 /* ---------- aviz ---------- */
 let avizCtl = null;
 $('#genAviz').onclick = async () => {
-  if (!sample) { $('#tplAviz').click(); return; }
+  if (!sample && !apiKey()) { $('#tplAviz').click(); return; }
   const inc = S.items.filter(r => r.inDecont);
   if (!inc.length) { $('#avizCount').textContent = 'Încarcă mai întâi actele.'; return; }
   const p = S.profile, groups = C.groupByEvent(S);
@@ -949,17 +955,73 @@ Cerințe:
 - Între 250 și 340 de cuvinte, ca să încapă pe o pagină.
 - Nu folosi liniuța lungă „–” sau „—” deloc. Fără titlu, fără liste, fără Markdown. Paragrafele separate printr-un rând gol. Nu inventa lucrări, premii sau rezultate care nu sunt în date.
 Răspunde doar cu textul avizului.`;
+  let avizErr = '';
   avizCtl = new AbortController(); $('#genAviz').disabled = true; $('#stopAviz').hidden = false;
   const ta = $('#aviz'), before = ta.value; ta.value = 'Claude scrie…';
   try {
-    const { text } = await sample(prompt, { signal: avizCtl.signal, cache: false, onText: ({ text }) => { ta.value = text; } });
+    const { text } = sample
+      ? await sample(prompt, { signal: avizCtl.signal, cache: false, onText: ({ text }) => { ta.value = text; } })
+      : await anthropicText(prompt, avizCtl.signal);
     ta.value = text.trim().replace(/\s*[–—]\s*/g, ', ');
   } catch (e) {
     ta.value = e.text || before;
-    if (e.code !== 'cancelled') $('#avizCount').textContent = e.code === 'not_granted' ? 'Claude nu are permisiunea de a scrie aici.' : e.code === 'rate_limited' ? 'Prea multe cereri; încearcă peste câteva minute.' : 'Nu s-a putut genera textul; încearcă din nou.';
-  } finally { S.memoriu.aviz = ta.value; save(); countAviz(); $('#genAviz').disabled = false; $('#stopAviz').hidden = true; }
+    if (e.code !== 'cancelled') avizErr = ({
+      not_granted: 'Claude nu are permisiunea de a scrie aici.',
+      rate_limited: 'Prea multe cereri; încearcă peste câteva minute.',
+      bad_key: 'Cheia API nu este validă. Verific-o sau șterge-o.',
+      no_credit: 'Contul Anthropic al cheii nu are credit.',
+      refusal: 'Claude a refuzat cererea; folosește „Completează automat”.',
+      network: 'Nu s-a putut contacta api.anthropic.com (verifică internetul).'
+    })[e.code] || 'Nu s-a putut genera textul; încearcă din nou.';
+  } finally { S.memoriu.aviz = ta.value; save(); countAviz(); if (avizErr) $('#avizCount').textContent = avizErr; $('#genAviz').disabled = false; $('#stopAviz').hidden = true; }
 };
 $('#stopAviz').onclick = () => avizCtl?.abort();
+
+/* ---------- AI cu cheia proprie (doar în browserul utilizatorului) ---------- */
+const KKEY = 'docautofill.apikey';
+function apiKey() { try { return localStorage.getItem(KKEY) || ''; } catch { return ''; } }
+async function anthropicText(prompt, signal) {
+  let res;
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal,
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': apiKey(),
+        'anthropic-version': '2023-06-01',
+        'anthropic-beta': 'server-side-fallback-2026-07-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-opus-5-5', max_tokens: 8000,
+        output_config: { effort: 'medium' }, fallbacks: 'default',
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+  } catch (e) {
+    if (e.name === 'AbortError') throw { code: 'cancelled' };
+    throw { code: 'network' };
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { code: res.status === 401 ? 'bad_key' : res.status === 429 ? 'rate_limited' : res.status === 402 || /credit/i.test(data?.error?.message || '') ? 'no_credit' : 'api' };
+  if (data.stop_reason === 'refusal') throw { code: 'refusal' };
+  const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  if (!text.trim()) throw { code: 'api' };
+  return { text };
+}
+function keyState() {
+  const k = apiKey();
+  $('#keyState').textContent = k ? `Cheie salvată în acest browser (…${k.slice(-4)}). „Redactează cu AI” o folosește.` : 'Nicio cheie salvată.';
+  $('#apiKey').value = '';
+  aiNote();
+}
+$('#keySave').onclick = () => {
+  const k = $('#apiKey').value.trim();
+  if (!/^sk-ant-/.test(k)) { $('#keyState').textContent = 'Cheia trebuie să înceapă cu „sk-ant-”.'; return; }
+  try { localStorage.setItem(KKEY, k); } catch {}
+  keyState();
+};
+$('#keyDel').onclick = () => { try { localStorage.removeItem(KKEY); } catch {} keyState(); };
 $('#tplAviz').onclick = () => {
   const p = S.profile, who = `${p.titlu || ''} ${p.prenume || ''} ${(p.nume || '').toUpperCase()}`.trim();
   const groups = C.groupByEvent(S);
@@ -994,8 +1056,11 @@ $('#dlDecont').onclick = () => download('decont');
 $('#dlMemoriu').onclick = () => download('memoriu');
 
 function aiNote() {
-  $('#genAviz').hidden = !sample;
-  $('#tplAviz').classList.toggle('pri', !sample);
+  const ai = !!sample || !!apiKey();
+  $('#genAviz').hidden = !ai;
+  $('#genAviz').textContent = sample ? 'Redactează cu Claude' : 'Redactează cu AI';
+  $('#keyBox').hidden = !!sample;
+  $('#tplAviz').classList.toggle('pri', !ai);
   $('#aiNote').textContent = sample
     ? `Actele sunt citite de Claude${imgLimits ? ' (inclusiv PDF-uri scanate și poze)' : ''}. Prima citire îți cere permisiunea. Verifică datele extrase în tabel.`
     : 'Actele se citesc automat în browser: PDF cu text, Word, e-Factura XML și, unde se poate, poze și scanări (OCR). Verifică fiecare rând în tabel și completează ce lipsește.';
@@ -1040,7 +1105,7 @@ bindFields(); syncMode(); countAviz(); render();
   } catch (e) { $('#dlNote').textContent = 'Nu s-au putut încărca șabloanele sau cursurile.'; }
 })();
 (async () => {
-  if (!window.claude || !window.claude.use) { aiNote(); return; }
+  if (!window.claude || !window.claude.use) { keyState(); return; }
   claude.use('downloads').then(d => { downloads = d; });
   sample = await claude.use('sample');
   if (sample) { try { imgLimits = (await sample.limits()).images || null; } catch {} }

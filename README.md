@@ -17,6 +17,13 @@ Funcționează în browser, pe calculator și pe telefon. Nu are nevoie de cont 
 ## Cum se folosește
 Deschide `index.html` (sau linkul GitHub Pages al proiectului) și urmează pașii: **Acte → Borderou → Date personale → Memoriu și aviz → Descarcă**.
 
+## Avizul de oportunitate: fără AI sau cu AI
+- **Fără AI:** butonul „Completează automat” scrie avizul după un model fix, din datele introduse.
+- **Cu AI (opțional):** în secțiunea Aviz, deschide „Scrie avizul cu AI folosind cheia ta Anthropic” și lipește o cheie API proprie (de la [console.anthropic.com](https://console.anthropic.com/settings/keys)). Apoi „Redactează cu AI” cere textul de la Claude.
+  - Cheia se păstrează **doar în browserul tău** (localStorage) și se trimite numai la `api.anthropic.com`. Nu ajunge în acest repository și nu o vede nimeni altcineva.
+  - Costul (câțiva cenți pe aviz) se plătește din contul Anthropic al cheii. Fiecare utilizator are nevoie de cheia lui.
+  - Nu salva cheia pe un calculator public; o ștergi oricând cu „Șterge cheia”.
+
 ## Structura
 | Fișier | Rol |
 |---|---|
