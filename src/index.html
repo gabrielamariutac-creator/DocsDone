@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grant DEVELOP: decont și memoriu</title>
+<meta name="claude:search" content="Aplicație care citește facturi, chitanțe și dovezi de plată (PDF, imagini, Word, ZIP, e-Factura XML) și completează automat Decontul de cheltuieli și Memoriul justificativ pentru Grantul DEVELOP. Convertește sumele în EUR sau USD în lei la cursul BNR din ziua actului și redactează Avizul de oportunitate. Un formular de lucru cu tabel editabil, totaluri și descărcare .docx, ca un asistent de completare acte.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#22272c);--soft:light-dark(#eef1f3,#1c2125);--ink:light-dark(#0b0c0d,#f2f4f5);--mute:light-dark(#4b545c,#a3adb5);--line:light-dark(#b9c2c9,#3a4249);--red:#e8251a;--ok:light-dark(#1b6b3a,#6fd39a);--warn:light-dark(#9a5b00,#ffb84d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,5vw,46px)}h2{font-size:22px;margin-bottom:12px}h3{font-size:17px;margin-bottom:8px}
+a{color:inherit}
+header{background:var(--ink);color:var(--bg);padding:22px 20px 20px}
+header .in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between}
+header p{margin:8px 0 0;color:color-mix(in srgb,var(--bg) 70%,transparent);max-width:62ch;font-size:15px}
+nav.steps{display:flex;gap:6px;flex-wrap:wrap}
+nav.steps a{font-size:14px;text-decoration:none;padding:8px 12px;border:1px solid color-mix(in srgb,var(--bg) 35%,transparent);border-radius:999px}
+nav.steps a:hover{background:color-mix(in srgb,var(--bg) 12%,transparent)}
+main{max-width:1240px;margin:auto;padding:20px 16px 60px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.top{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}}
+section{background:var(--soft);border-radius:14px;padding:20px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:26px 18px;text-align:center;background:var(--bg);cursor:pointer;transition:border-color .15s}
+.drop.over{border-color:var(--red)}
+.drop strong{display:block;font-family:"Inter Tight";font-size:22px}
+.drop span{color:var(--mute);font-size:14px}
+#queue{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}
+#queue li{display:flex;gap:10px;justify-content:space-between;font-size:14px;background:var(--bg);padding:8px 12px;border-radius:8px}
+#queue li b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-ok{color:var(--ok)}.st-err{color:var(--red)}.st-run{color:var(--warn)}
+.readout{background:var(--panel);border-radius:14px;padding:20px;position:sticky;top:12px}
+.readout .big{font-family:"Inter Tight";font-size:clamp(38px,6vw,52px);font-weight:700;line-height:1;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.readout .lbl{font-size:14px;color:var(--mute)}
+.readout .row{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0;font-size:15px}
+.readout .row:first-of-type{margin-top:12px}
+.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.dark{background:var(--ink);color:var(--bg)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.stack-btn{display:grid;gap:8px;margin-top:14px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.warn{color:var(--warn)}.err{color:var(--red)}
+input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-height:40px}
+textarea{min-height:120px;resize:vertical;line-height:1.5}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;padding:6px;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:4px;border-bottom:1px solid var(--line);vertical-align:top}
+td input,td select{min-height:36px;padding:6px 8px;font-size:15px}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-top:12px}
+tr.off td{opacity:.5}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--panel);margin-top:4px}
+.x{border:0;background:none;color:var(--mute);font-size:20px;min-width:36px;min-height:36px;cursor:pointer}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--ink);font-size:15px;cursor:pointer}
+.seg input{width:auto;min-height:auto}
+.count{font-size:13px;color:var(--mute);text-align:right}
+.hidden{display:none!important}
+.srch{font-size:13px;color:var(--ink);text-underline-offset:3px;padding:4px 0}
+.tplbox{background:var(--bg);border-left:4px solid var(--red);border-radius:8px;padding:12px 14px;margin-bottom:16px}
+@media(max-width:700px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;grid-template-columns:minmax(0,1fr)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;padding-top:8px;white-space:normal;color:var(--mute);font-size:12px}.stack td:empty{display:none}.stack td.num{padding-top:3px}.stack tr{border-bottom:2px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="in">
+  <div><div class="chip" style="background:var(--red);color:#fff;margin:0 0 10px">Set de documente: Grant DEVELOP (UVT)</div><h1>Decont și memoriu, completate din acte</h1>
+  <p>Încarci facturile, chitanțele și dovezile de plată. Aplicația citește numărul, data și suma, convertește EUR și USD la cursul BNR din ziua actului și completează documentele Word. Șabloanele oficiale sunt pe <a href="https://uvt.ro/cercetare/cercetare-si-inovare/anunturi-si-resurse-pentru-cercetatorii-din-uvt/">pagina UVT pentru cercetători</a>.</p></div>
+  <nav class="steps"><a href="#acte">1. Acte</a><a href="#borderou">2. Borderou</a><a href="#date">3. Date personale</a><a href="#memoriu">4. Memoriu și aviz</a></nav>
+</div></header>
+
+<main>
+<div class="top">
+  <div style="display:grid;gap:20px">
+    <section id="acte">
+      <h2>Încarcă actele</h2>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Alege fișiere">
+        <strong>Trage fișierele aici sau apasă pentru a alege</strong>
+        <span>PDF (și scanate), JPG/PNG, Word .docx, ZIP, e-Factura XML, text. Poți încărca și XML-ul de cursuri BNR.</span>
+      </div>
+      <input type="file" id="file" multiple hidden>
+      <p class="note" id="aiNote">Se verifică dacă citirea cu Claude e disponibilă…</p>
+      <ul id="queue"></ul>
+    </section>
+
+    <section id="borderou">
+      <div class="toolbar"><h2 style="margin:0">Borderoul actelor</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="addRow">Adaugă rând</button><button class="btn" id="clearAll">Golește</button></div></div>
+      <p class="note" style="margin:0 0 10px">Verifică fiecare rând. Cursul se ia automat de la BNR pentru data actului; dacă e zi nelucrătoare, se folosește ultimul curs publicat. Poți scrie cursul manual.</p>
+      <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>În decont</th><th>Felul actului</th><th>Emitent</th><th>Nr. act</th><th>Data</th><th>Suma</th><th>Moneda</th><th>Curs</th><th>Lei</th><th>Categorie</th><th>Eveniment</th><th></th></tr></thead><tbody></tbody></table></div>
+      <p class="note" id="emptyNote">Niciun act încă. Încarcă fișiere sau adaugă un rând.</p>
+      <div id="evWrap" class="hidden" style="margin-top:18px">
+        <h3>Evenimente</h3>
+        <p class="note" style="margin:0 0 8px">Apar în memoriu: „Categorie: Eveniment, din Locație, pe perioada …”.</p>
+        <div class="scroll"><table class="stack" id="evTbl"><thead><tr><th>Eveniment</th><th>Locație</th><th>Perioada</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="readout" aria-live="polite">
+    <div class="lbl">Total cheltuieli în decont</div>
+    <div class="big" id="total">0,00</div>
+    <div class="lbl">lei</div>
+    <div class="row"><span>Acte incluse</span><b id="nIn">0</b></div>
+    <div class="row"><span>În valută</span><b id="nFx">0</b></div>
+    <div class="row"><span>Fără curs</span><b id="nMiss">0</b></div>
+    <div class="row"><span>Cursuri BNR până la</span><b id="rLast">–</b></div>
+    <div class="stack-btn">
+      <button class="btn pri" id="dlDecont">Descarcă Decontul (.docx)</button>
+      <button class="btn dark" id="dlMemoriu">Descarcă Memoriul (.docx)</button>
+    </div>
+    <p class="note" id="dlNote"></p>
+  </aside>
+</div>
+
+<section id="date">
+  <h2>Date personale și ale decontului</h2>
+  <p class="note" style="margin:0 0 12px">Se păstrează în acest browser pentru data viitoare.</p>
+  <div class="grid">
+    <label>Nume<input data-k="profile.nume" placeholder="Mariuțac" autocomplete="family-name"></label>
+    <label>Prenume<input data-k="profile.prenume" placeholder="Gabriela" autocomplete="given-name"></label>
+    <label>Funcția (în decont)<select data-k="profile.functia" id="selFunc"><option value="">– alege –</option><option>Asistent universitar</option><option>Lector universitar</option><option>Conferențiar universitar</option><option>Profesor universitar</option></select></label>
+    <label>Titlul în aviz<select data-k="profile.titlu" id="selTitlu"><option value="">– alege –</option><option>asist. univ. drd.</option><option>asist. univ. dr.</option><option>lect. univ. dr.</option><option>conf. univ. dr.</option><option>prof. univ. dr.</option></select></label>
+    <label>Unitatea<input data-k="profile.unitate" placeholder="Universitatea de Vest din Timișoara"></label>
+    <label>Facultatea<select data-k="profile.facultate" id="selFac"></select></label>
+    <label>Departamentul<select data-k="profile.departament" id="selDep"></select></label>
+    <label id="altBox" class="hidden">Facultatea / departamentul (scrie)<input data-k="profile.altaFacultate" placeholder="Facultatea …, Departamentul …"></label>
+    <label>Domeniul de cercetare<select data-k="profile.domeniu" id="selDom"><option value="">– alege –</option><option>Contabilitate</option><option>Economie</option><option>Finanțe</option><option>Informatică economică</option><option>Management</option><option>Marketing</option><option>Alt domeniu (scriu eu)</option></select></label>
+    <label id="domAltBox" class="hidden">Domeniul (scrie)<input data-k="profile.domeniuAlt" placeholder="ex. informatică economică"></label>
+    <label>Profil Google Scholar (link)<input data-k="profile.scholar" placeholder="https://scholar.google.com/citations?user=…"><a class="srch" id="schLink" href="https://scholar.google.com/citations?view_op=search_authors&mauthors=West+University+of+Timisoara">Caută profilul pe Google Scholar ↗</a></label>
+    <label>ORCID<input data-k="profile.orcid" placeholder="0000-0000-0000-0000"><a class="srch" id="orcLink" href="https://orcid.org/orcid-search/search">Caută ID-ul pe ORCID ↗</a></label>
+  </div>
+  <h3 style="margin-top:20px">Decont</h3>
+  <div class="grid">
+    <label>Înregistrat la nr.<input data-k="decont.nr" placeholder="ex. 089685 / 05.12.2025"></label>
+    <label>Avans primit la data de<input type="date" data-k="decont.dataAvans"></label>
+    <label>Avans total lei (gol dacă nu ai avans)<input data-k="decont.avans" inputmode="decimal"></label>
+    <label>Rând liber după avans<input data-k="decont.inBaza" placeholder="în baza Memoriului justificativ nr. … / …"></label>
+  </div>
+</section>
+
+<section id="memoriu">
+  <h2>Memoriu justificativ și aviz de oportunitate</h2>
+  <div class="tplbox">
+    <div><b>Șablon memoriu:</b> <span id="tplName">Memoriu justificativ GRANT DEVELOP 2026</span></div>
+    <p class="note" style="margin:4px 0 10px">Memoriul se ia mereu de pe <a href="https://uvt.ro/cercetare/cercetare-si-inovare/anunturi-si-resurse-pentru-cercetatorii-din-uvt/">pagina UVT</a> (secțiunea Grant DEVELOP). Când apare o versiune nouă, descarc-o de acolo și încarc-o aici: aplicația o completează automat.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="tplUp">Încarcă memoriul nou (.docx)</button><button class="btn" id="tplReset" hidden>Revino la șablonul integrat</button></div>
+    <input type="file" id="tplFile" accept=".docx" hidden>
+    <p class="note" id="tplMsg"></p>
+  </div>
+  <div class="seg" role="radiogroup" aria-label="Tipul solicitării">
+    <label><input type="radio" name="mode" value="dec" data-k="memoriu.mode"> Decontare (am plătit eu)</label>
+    <label><input type="radio" name="mode" value="fac" data-k="memoriu.mode"> Plata facturii de către UVT</label>
+    <label><input type="radio" name="mode" value="alo" data-k="memoriu.mode"> Alocare fonduri pentru achiziție</label>
+  </div>
+  <div class="grid" style="margin-top:14px">
+    <label>Nr. înregistrare memoriu<input data-k="memoriu.nr" placeholder="lasă gol dacă nu e încă înregistrat"></label>
+    <label>Data înregistrării<input type="date" data-k="memoriu.data"></label>
+    <label>Anul anterior (rezultate grant)<input data-k="memoriu.anAnterior" inputmode="numeric"></label>
+  </div>
+  <div id="pubBox" class="grid hidden" style="margin-top:12px">
+    <label>Titlul articolului<input data-k="memoriu.pubTitlu"></label>
+    <label>Jurnalul<input data-k="memoriu.pubJurnal"></label>
+    <label>ISSN<input data-k="memoriu.pubIssn"></label>
+    <label>Quartila<input data-k="memoriu.pubQ" placeholder="Q2"></label>
+  </div>
+  <label style="margin-top:14px">Rezultatele facilitate de grant în anul anterior (opțional)<textarea data-k="memoriu.rezultate" style="min-height:80px" placeholder="ex. articolul X publicat în jurnalul Y (Q2); participare la conferința Z"></textarea></label>
+  <label style="margin-top:12px">Ce vrei să subliniezi în aviz (opțional)<textarea data-k="memoriu.idei" style="min-height:70px" placeholder="ex. prezint lucrarea „…”; tema tezei de doctorat; legătura cu cursul de …"></textarea></label>
+  <div class="toolbar" style="margin-top:16px"><h3 style="margin:0">AVIZ DE OPORTUNITATE</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="genAviz">Redactează cu Claude</button><button class="btn" id="stopAviz" hidden>Oprește</button><button class="btn" id="tplAviz">Completează automat</button></div></div>
+  <textarea id="aviz" data-k="memoriu.aviz" style="min-height:300px" placeholder="Textul avizului (maximum o pagină). Apasă „Redactează cu Claude” după ce ai încărcat actele."></textarea>
+  <p class="count" id="avizCount"></p>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="core.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const C = window.Core, R = C.Rates;
+const TIPURI = ['Factură','Chitanță','Bon fiscal','Dovadă de plată','Bilet','Confirmare plată bancară','Extras de cont','Contract','Altul'];
+const CATS = ['Taxă de participare','Transport','Cazare','Diurnă','Taxă de publicare','Software și abonamente','Consumabile','Altele'];
+const CURS = ['RON','EUR','USD','GBP','CHF'];
+const KEY = 'docautofill.v1', RKEY = 'docautofill.rates.v1';
+const blank = () => ({ profile:{ unitate:'Universitatea de Vest din Timișoara' }, decont:{}, memoriu:{ mode:'dec', anAnterior:String(new Date().getFullYear()-1) }, events:{}, items:[] });
+let S = blank();
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.items) S = Object.assign(blank(), s); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+let TPL = null, sample = null, downloads = null, imgLimits = null;
+const uid = () => Math.random().toString(36).slice(2, 10);
+const newRow = o => Object.assign({ id:uid(), inDecont:true, tip:'Factură', emitent:'', numar:'', data:'', suma:'', moneda:'RON', cursManual:'', categorie:'Altele', eveniment:'', descriere:'', note:'' }, o);
+
+/* ---------- facultăți și departamente ---------- */
+const FEAA = 'Facultatea de Economie și de Administrare a Afacerilor';
+const DEPS = { [FEAA]: ['Contabilitate și Audit', 'Finanțe, Sisteme Informaționale și Modelare pentru Afaceri', 'Management și Antreprenoriat', 'Marketing, Afaceri Internaționale și Economie'] };
+const ALTA = 'Altă facultate (scriu eu)';
+S.profile.facultate = S.profile.facultate || FEAA;
+if (S.profile.departament && !Object.values(DEPS).flat().includes(S.profile.departament)) { S.profile.altaFacultate = S.profile.altaFacultate || S.profile.departament; S.profile.departament = ''; }
+function fillDeps() {
+  const f = S.profile.facultate, deps = DEPS[f] || [];
+  $('#selFac').innerHTML = [...Object.keys(DEPS), ALTA].map(x => `<option${x === f ? ' selected' : ''}>${C.esc(x)}</option>`).join('');
+  $('#selDep').innerHTML = ['', ...deps].map(x => `<option value="${C.esc(x)}"${x === S.profile.departament ? ' selected' : ''}>${x ? C.esc(x) : '– alege –'}</option>`).join('');
+  $('#selDep').closest('label').classList.toggle('hidden', !deps.length);
+  $('#altBox').classList.toggle('hidden', f !== ALTA);
+}
+const unitDesc = () => { const p = S.profile; return p.facultate === ALTA ? (p.altaFacultate || '') : [p.facultate, p.departament && 'Departamentul ' + p.departament].filter(Boolean).join(', '); };
+fillDeps();
+const domDesc = () => { const d = S.profile.domeniu || ''; return d.startsWith('Alt domeniu') ? (S.profile.domeniuAlt || '') : d.toLowerCase(); };
+const syncDom = () => $('#domAltBox').classList.toggle('hidden', !(S.profile.domeniu || '').startsWith('Alt domeniu'));
+if (S.profile.domeniu === 'Sisteme informaționale în afaceri') S.profile.domeniu = 'Informatică economică';
+if (S.profile.domeniu && !['Contabilitate','Economie','Finanțe','Informatică economică','Management','Marketing','Alt domeniu (scriu eu)'].includes(S.profile.domeniu)) { S.profile.domeniuAlt = S.profile.domeniu; S.profile.domeniu = 'Alt domeniu (scriu eu)'; }
+syncDom();
+$('#selDom').addEventListener('change', () => { S.profile.domeniu = $('#selDom').value; syncDom(); });
+function srchLinks() {
+  const n = [S.profile.prenume, S.profile.nume].filter(Boolean).join(' ').trim();
+  $('#schLink').href = 'https://scholar.google.com/citations?view_op=search_authors&mauthors=' + encodeURIComponent(n ? n + ' Timisoara' : 'West University of Timisoara');
+  $('#orcLink').href = 'https://orcid.org/orcid-search/search' + (n ? '?searchQuery=' + encodeURIComponent(n) : '');
+}
+srchLinks();
+for (const k of ['nume', 'prenume']) document.querySelector(`[data-k="profile.${k}"]`).addEventListener('input', () => setTimeout(srchLinks));
+const TITLU = { 'Asistent universitar':'asist. univ. drd.', 'Lector universitar':'lect. univ. dr.', 'Conferențiar universitar':'conf. univ. dr.', 'Profesor universitar':'prof. univ. dr.' };
+$('#selFunc').addEventListener('change', () => {
+  const t = TITLU[$('#selFunc').value], cur = S.profile.titlu || '';
+  if (t) { S.profile.titlu = t; $('#selTitlu').value = t; save(); }
+});
+$('#selFac').addEventListener('change', () => { S.profile.facultate = $('#selFac').value; S.profile.departament = ''; save(); fillDeps(); });
+
+/* ---------- câmpuri legate de stare ---------- */
+const getK = k => k.split('.').reduce((o, p) => o?.[p], S);
+const setK = (k, v) => { const ps = k.split('.'); let o = S; for (const p of ps.slice(0, -1)) o = o[p] = o[p] || {}; o[ps.at(-1)] = v; };
+function bindFields() {
+  for (const el of document.querySelectorAll('[data-k]')) {
+    const k = el.dataset.k;
+    if (el.type === 'radio') el.checked = getK(k) === el.value; else el.value = getK(k) ?? '';
+    el.addEventListener(el.type === 'radio' || el.tagName === 'SELECT' ? 'change' : 'input', () => { if (el.type === 'radio' && !el.checked) return; setK(k, el.value); save(); if (k === 'memoriu.mode') syncMode(); if (k === 'memoriu.aviz') countAviz(); });
+  }
+}
+function syncMode() { $('#pubBox').classList.toggle('hidden', S.memoriu.mode !== 'fac'); }
+function countAviz() {
+  const w = (S.memoriu.aviz || '').trim().split(/\s+/).filter(Boolean).length;
+  const el = $('#avizCount'); el.textContent = w ? `${w} cuvinte${w > 400 ? ' · prea lung pentru o pagină, țintește sub 380' : ' · încape pe o pagină'}` : '';
+  el.className = 'count' + (w > 400 ? ' warn' : '');
+}
+
+/* ---------- tabel ---------- */
+const opt = (list, v) => list.map(x => `<option${x === v ? ' selected' : ''}>${C.esc(x)}</option>`).join('');
+function render() {
+  const tb = $('#tbl tbody');
+  tb.innerHTML = S.items.map(r => {
+    const c = C.computeRow(r);
+    const fx = c.cur !== 'RON';
+    const rateTxt = fx ? (c.rate != null ? C.fmt(c.rate, 4) : '') : '';
+    const rateNote = fx ? (c.src === 'BNR' ? (c.exact ? 'BNR' : `BNR ${C.dmy(c.rateDate)}`) : c.src === 'manual' ? 'manual' : 'lipsă') : '';
+    return `<tr data-id="${r.id}" class="${r.inDecont ? '' : 'off'}">
+      <td><input type="checkbox" data-f="inDecont" ${r.inDecont ? 'checked' : ''} aria-label="Include în decont" style="width:24px;min-height:24px;margin-top:8px"></td>
+      <td><select data-f="tip">${opt(TIPURI.includes(r.tip) ? TIPURI : [r.tip, ...TIPURI], r.tip)}</select>${r.note ? `<div class="chip">${C.esc(r.note)}</div>` : ''}</td>
+      <td><input data-f="emitent" value="${C.esc(r.emitent)}"></td>
+      <td><input data-f="numar" value="${C.esc(r.numar)}"></td>
+      <td><input type="date" data-f="data" value="${C.esc(r.data)}"></td>
+      <td><input data-f="suma" value="${C.esc(r.suma)}" inputmode="decimal" style="width:7em"></td>
+      <td><select data-f="moneda">${opt(CURS.includes(r.moneda) ? CURS : [r.moneda, ...CURS], r.moneda)}</select></td>
+      <td>${fx ? `<input data-f="cursManual" value="${C.esc(r.cursManual)}" placeholder="${C.esc(rateTxt)}" inputmode="decimal" style="width:6.5em"><div class="chip${c.rate == null ? ' err' : ''}">${C.esc(rateNote)}</div>` : ''}</td>
+      <td class="num">${c.ron != null ? C.fmt(c.ron) : '<span class="err">–</span>'}</td>
+      <td><select data-f="categorie">${opt(CATS, r.categorie)}</select></td>
+      <td><input data-f="eveniment" list="evList" value="${C.esc(r.eveniment)}"></td>
+      <td><button class="x" data-del aria-label="Șterge rândul">×</button></td></tr>`;
+  }).join('');
+  $('#emptyNote').classList.toggle('hidden', S.items.length > 0);
+  renderEvents(); renderTotals();
+}
+function renderTotals() {
+  const t = C.totals(S), inc = S.items.filter(r => r.inDecont);
+  $('#total').textContent = C.fmt(t.total);
+  $('#nIn').textContent = inc.length;
+  $('#nFx').textContent = inc.filter(r => (r.moneda || 'RON') !== 'RON').length;
+  $('#nMiss').textContent = t.missing; $('#nMiss').className = t.missing ? 'err' : '';
+  $('#rLast').textContent = C.dmy(R.lastDate() || '');
+  for (const tr of document.querySelectorAll('#tbl tbody tr')) {
+    const r = S.items.find(x => x.id === tr.dataset.id); if (!r) continue;
+    const c = C.computeRow(r); tr.querySelector('td.num').innerHTML = c.ron != null ? C.fmt(c.ron) : '<span class="err">–</span>';
+  }
+}
+function renderEvents() {
+  const names = [...new Set(S.items.map(r => (r.eveniment || '').trim()).filter(Boolean))];
+  for (const n of names) S.events[n] = S.events[n] || { locatie:'', perioada:'' };
+  $('#evWrap').classList.toggle('hidden', !names.length);
+  $('#evTbl tbody').innerHTML = names.map(n => `<tr data-ev="${C.esc(n)}"><td style="padding-top:12px">${C.esc(n)}</td><td><input data-e="locatie" value="${C.esc(S.events[n].locatie)}" placeholder="Municipiul …, România"></td><td><input data-e="perioada" value="${C.esc(S.events[n].perioada)}" placeholder="15-18 mai 2026"></td></tr>`).join('');
+  let dl = $('#evList'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'evList'; document.body.append(dl); }
+  dl.innerHTML = names.map(n => `<option value="${C.esc(n)}">`).join('');
+}
+$('#tbl').addEventListener('input', e => {
+  const f = e.target.dataset.f; if (!f) return;
+  const r = S.items.find(x => x.id === e.target.closest('tr').dataset.id);
+  r[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; save();
+  if (['moneda', 'data', 'inDecont', 'tip'].includes(f)) render(); else if (f === 'eveniment') { renderEvents(); renderTotals(); } else renderTotals();
+});
+$('#tbl').addEventListener('click', e => {
+  if (!e.target.closest('[data-del]')) return;
+  S.items = S.items.filter(x => x.id !== e.target.closest('tr').dataset.id); save(); render();
+});
+$('#evTbl').addEventListener('input', e => { const n = e.target.closest('tr').dataset.ev; S.events[n][e.target.dataset.e] = e.target.value; save(); });
+$('#addRow').onclick = () => { S.items.push(newRow({})); save(); render(); };
+let clearArmed = false;
+$('#clearAll').onclick = () => {
+  if (!clearArmed) { clearArmed = true; $('#clearAll').textContent = 'Sigur? Apasă din nou'; setTimeout(() => { clearArmed = false; $('#clearAll').textContent = 'Golește'; }, 3000); return; }
+  S.items = []; S.events = {}; save(); render(); clearArmed = false; $('#clearAll').textContent = 'Golește';
+};
+
+/* ---------- import fișiere ---------- */
+const drop = $('#drop'), fin = $('#file');
+drop.onclick = () => fin.click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fin.click(); } };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); handleFiles([...e.dataTransfer.files]); };
+fin.onchange = () => { handleFiles([...fin.files]); fin.value = ''; };
+
+function qItem(name) {
+  const li = document.createElement('li'); li.innerHTML = '<b></b><span class="st-run">în lucru…</span>';
+  li.querySelector('b').textContent = name; $('#queue').prepend(li);
+  return (msg, cls) => { const s = li.querySelector('span'); s.textContent = msg; s.className = cls; };
+}
+const ext = n => (n.split('.').pop() || '').toLowerCase();
+async function handleFiles(files) { for (const f of files) await processFile(f, f.name); }
+
+async function processFile(blob, name) {
+  const e = ext(name);
+  if (e === 'zip') {
+    const st = qItem(name);
+    try {
+      const z = await JSZip.loadAsync(blob); const ents = Object.values(z.files).filter(x => !x.dir && !/(^|\/)(__MACOSX|\.)/.test(x.name));
+      st(`${ents.length} fișiere în arhivă`, 'st-ok');
+      for (const en of ents) await processFile(await en.async('blob'), en.name.split('/').pop());
+    } catch (err) { st('arhivă ilizibilă', 'st-err'); }
+    return;
+  }
+  const st = qItem(name);
+  try {
+    const src = await readSource(blob, name, e);
+    if (src.kind === 'rates') { st(`${src.n} zile de curs BNR adăugate`, 'st-ok'); render(); return; }
+    if (src.kind === 'rows') { addRows(src.rows, name); st(`${src.rows.length} act citit din e-Factura`, 'st-ok'); return; }
+    if (src.kind === 'none') { st(src.msg, src.ok ? 'st-ok' : 'st-err'); return; }
+    let docs;
+    if (sample) {
+      st('Claude citește actul…', 'st-run');
+      docs = await aiExtract(src, name);
+    } else docs = await localExtract(src, st);
+    if (!docs.length) { st(src.kind === 'images' && !sample ? 'nu am putut citi imaginea aici; adaugă actul manual cu „Adaugă rând”' : 'nu am găsit acte; adaugă manual', 'st-err'); return; }
+    addRows(docs.map(fromAI), name);
+    st(`${docs.length} ${docs.length === 1 ? 'act' : 'acte'} adăugat${docs.length === 1 ? '' : 'e'}${docs[0]._local ? ' (citire automată simplă: verifică rândul)' : ''}`, 'st-ok');
+  } catch (err) {
+    console.error(err);
+    st(err && err.code === 'not_granted' ? 'citirea cu Claude nu e permisă; adaugă manual' : err && err.code === 'rate_limited' ? 'prea multe cereri, încearcă peste puțin timp' : 'eroare la citire; adaugă manual', 'st-err');
+    if (err && err.code === 'not_granted') { sample = null; aiNote(); }
+  }
+}
+
+async function readSource(blob, name, e) {
+  const type = blob.type || '';
+  if (e === 'xml' || type.includes('xml')) {
+    const t = await blob.text();
+    if (/<Cube\s+date=/.test(t)) { const n = R.loadXml(t); storeRates(t); return { kind:'rates', n }; }
+    if (/<(\w+:)?Invoice[\s>]/.test(t)) return { kind:'rows', rows:[ubl(t)] };
+    return { kind:'text', text:t.slice(0, 20000) };
+  }
+  if (e === 'pdf' || type === 'application/pdf') return pdfSource(blob);
+  if (/^(jpe?g|png|webp|gif|bmp|heic|heif|tiff?)$/.test(e) || type.startsWith('image/')) return { kind:'images', images:[await toJpeg(blob)] };
+  if (e === 'docx') {
+    const z = await JSZip.loadAsync(blob); const x = await z.file('word/document.xml')?.async('string') || '';
+    if (/Memoriu justificativ/.test(x.replace(/<[^>]+>/g, '')) && /AVIZ DE OPORTUNITATE/.test(x.replace(/<[^>]+>/g, '')) && TPL) {
+      await useMemoriuTemplate(blob, name, true); return { kind:'none', ok:true, msg:'recunoscut ca șablon de memoriu: îl folosesc de acum' };
+    }
+    return { kind:'text', text: x.replace(/<\/w:p>/g, '\n').replace(/<w:tab\/>/g, '\t').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').slice(0, 30000) };
+  }
+  if (/^(txt|csv|html?|eml|md|json)$/.test(e) || type.startsWith('text/')) return { kind:'text', text:(await blob.text()).slice(0, 30000) };
+  return { kind:'none', msg:'format necunoscut (.doc, .xls): salvează ca PDF sau DOCX' };
+}
+async function pdfSource(blob) {
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+  const n = Math.min(pdf.numPages, 30); let text = ''; const pages = [];
+  for (let i = 1; i <= n; i++) { const p = await pdf.getPage(i); const tc = await p.getTextContent(); const pt = tc.items.map(t => t.str + (t.hasEOL ? '\n' : ' ')).join(''); pages.push(pt); text += `\n--- pagina ${i} ---\n` + pt; }
+  const dense = text.replace(/\s|---|pagina \d+/g, '').length / n;
+  if (dense > 60) return { kind:'text', text: text.slice(0, 60000), pages };
+  const images = [];
+  for (let i = 1; i <= Math.min(n, 20); i++) {
+    const p = await pdf.getPage(i); const vp = p.getViewport({ scale: 1 }); const sc = Math.min(2, 1600 / Math.max(vp.width, vp.height));
+    const v = p.getViewport({ scale: sc }); const cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height;
+    await p.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise;
+    images.push(await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85)));
+  }
+  return { kind:'images', images, text };
+}
+async function toJpeg(blob) {
+  try {
+    const bmp = await createImageBitmap(blob); const sc = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas'); cv.width = bmp.width * sc; cv.height = bmp.height * sc;
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    return await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88));
+  } catch { return blob; }
+}
+function ubl(t) {
+  const d = new DOMParser().parseFromString(t, 'application/xml');
+  const q = (ln, root = d) => [...root.getElementsByTagName('*')].find(x => x.localName === ln);
+  const sup = q('AccountingSupplierParty'); const pay = q('PayableAmount') || q('TaxInclusiveAmount');
+  const reg = sup && (q('RegistrationName', sup) || q('Name', sup));
+  return newRow({ tip:'Factură', emitent: reg?.textContent.trim() || '', numar: q('ID')?.textContent.trim() || '', data: q('IssueDate')?.textContent.trim() || '', suma: pay?.textContent.trim() || '', moneda: pay?.getAttribute('currencyID') || q('DocumentCurrencyCode')?.textContent.trim() || 'RON', note:'e-Factura' });
+}
+
+const PROMPT = `Ești un asistent care citește documente justificative de cheltuieli (facturi, chitanțe, bonuri, bilete, confirmări de plată, chitanțe Booking/companii aeriene etc.) pentru un decont universitar din România.
+Extrage FIECARE act distinct din materialul de mai jos (un PDF scanat poate conține mai multe acte pe pagini diferite; nu crea acte din antete sau pagini goale).
+Răspunde DOAR cu JSON de forma:
+{"documente":[{"tip_act":"Factură|Chitanță|Bon fiscal|Dovadă de plată|Bilet|Confirmare plată bancară|Extras de cont|Contract|Altul","emitent":"numele scurt al emitentului/furnizorului","numar":"seria și numărul actului, ex. FEAA 0060 sau 0017927","data":"YYYY-MM-DD (data emiterii/plății actului)","suma":123.45,"moneda":"RON|EUR|USD|GBP|CHF","categorie":"Taxă de participare|Transport|Cazare|Diurnă|Taxă de publicare|Software și abonamente|Consumabile|Altele","descriere":"pe scurt, în română, pentru ce e cheltuiala","eveniment":{"nume":"numele conferinței/evenimentului dacă reiese din act, altfel \\"\\"","locatie":"oraș, țară dacă reiese","perioada":"ex. 15-18 mai 2025 dacă reiese"},"suma_in_alta_moneda":{"suma":null,"moneda":null},"este_dovada_plata_bancara":false}]}
+Reguli: "suma" este TOTALUL efectiv plătit (cu taxe, după reduceri), ca număr cu punct zecimal. Moneda este cea în care e exprimat totalul actului (€ = EUR, $ = USD, lei = RON). Pentru confirmări de plată de la bancă (BRD, BT, ING etc.) pune "este_dovada_plata_bancara": true și, dacă detaliile arată suma originală în altă monedă (ex. "158.59 EUR Curs 5.1644"), complet-o în "suma_in_alta_moneda". Bilete de avion/tren și rezervări de zbor sunt "Transport"; hoteluri sunt "Cazare". Dacă un câmp nu se vede, folosește "" sau null; nu inventa.`;
+
+async function aiExtract(src, name) {
+  let all = [];
+  if (src.kind === 'images') {
+    const max = Math.max(1, imgLimits?.maxCount || 1);
+    for (let i = 0; i < src.images.length; i += max) {
+      const chunk = src.images.slice(i, i + max);
+      const r = await sample.json(`${PROMPT}\n\nFișier: ${name}. Imaginile atașate sunt paginile ${i + 1}-${i + chunk.length} ale fișierului.`, { images: chunk });
+      all = all.concat(r?.documente || []);
+    }
+  } else {
+    const r = await sample.json(`${PROMPT}\n\nFișier: ${name}. Textul extras:\n"""\n${src.text}\n"""`);
+    all = r?.documente || [];
+  }
+  return all.filter(d => d && (d.suma || d.numar));
+}
+function fromAI(d) {
+  const ev = d.eveniment || {};
+  const evName = (ev.nume || '').trim();
+  if (evName) { S.events[evName] = S.events[evName] || { locatie:'', perioada:'' }; if (!S.events[evName].locatie && ev.locatie) S.events[evName].locatie = ev.locatie; if (!S.events[evName].perioada && ev.perioada) S.events[evName].perioada = ev.perioada; }
+  return newRow({ tip: d.tip_act || 'Altul', emitent: d.emitent || '', numar: d.numar || '', data: /^\d{4}-\d{2}-\d{2}$/.test(d.data || '') ? d.data : '', suma: d.suma != null ? String(d.suma).replace('.', ',') : '', moneda: String(d.moneda || 'RON').toUpperCase().replace('LEI', 'RON'), categorie: CATS.includes(d.categorie) ? d.categorie : 'Altele', eveniment: evName, descriere: d.descriere || '', _bank: !!d.este_dovada_plata_bancara, _alt: d.suma_in_alta_moneda, note: d._local ? 'verifică' : '' });
+}
+async function localExtract(src, st) {
+  let pages = src.pages && src.pages.length ? src.pages : (src.text ? [src.text] : []);
+  if (src.kind === 'images') {
+    st('citesc textul din imagine (OCR)…', 'st-run');
+    pages = await ocr(src.images);
+    if (!pages) return [];
+  }
+  const out = [];
+  for (const p of pages) { const d = C.extractFromText(p); if (d && !out.some(x => x.numar === d.numar && x.suma === d.suma && x.data === d.data)) out.push(d); }
+  if (!out.length && pages.length > 1) { const d = C.extractFromText(pages.join('\n')); if (d) out.push(d); }
+  return out.map(d => Object.assign(d, { _local: true }));
+}
+let tessP = null;
+async function ocr(images) {
+  try {
+    if (!window.Tesseract) {
+      tessP = tessP || new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; sc.onload = res; sc.onerror = rej; document.head.append(sc); });
+      await tessP;
+    }
+    const w = await Tesseract.createWorker('ron+eng');
+    const texts = [];
+    for (const im of images.slice(0, 10)) texts.push((await w.recognize(im)).data.text);
+    await w.terminate();
+    return texts;
+  } catch (e) { console.warn('OCR indisponibil', e); return null; }
+}
+function addRows(rows, name) {
+  for (const r of rows) {
+    // dovezile de plată bancară care dublează un act deja în listă (aceeași sumă) se exclud automat
+    const isBank = r._bank || /Confirmare plată bancară|Extras de cont/.test(r.tip);
+    const match = x => { const a = C.parseNum(x.suma); return [[C.parseNum(r.suma), r.moneda], [C.parseNum(r._alt?.suma), (r._alt?.moneda || '').toUpperCase()]].some(([s, m]) => !isNaN(s) && Math.abs(s - a) < 0.011 && m === x.moneda); };
+    if (isBank) { const dup = S.items.find(x => x.inDecont && match(x)); if (dup) { r.inDecont = false; r.note = `dublează ${dup.tip} ${dup.numar}`.trim(); } }
+    else for (const x of S.items) if (x.inDecont && (x._bank || /Confirmare plată bancară|Extras de cont/.test(x.tip))) {
+      const a = C.parseNum(r.suma); const hit = [[C.parseNum(x.suma), x.moneda], [C.parseNum(x._alt?.suma), (x._alt?.moneda || '').toUpperCase()]].some(([s, m]) => !isNaN(s) && Math.abs(s - a) < 0.011 && m === r.moneda);
+      if (hit) { x.inDecont = false; x.note = `dublează ${r.tip} ${r.numar}`.trim(); }
+    }
+    r.sursa = name; S.items.push(r);
+  }
+  S.items.sort((a, b) => (a.data || '9999').localeCompare(b.data || '9999'));
+  save(); render();
+}
+function storeRates(xml) {
+  try { const cur = JSON.parse(localStorage.getItem(RKEY) || '[]'); cur.push(xml.length > 400000 ? xml.slice(0, 400000) : xml); localStorage.setItem(RKEY, JSON.stringify(cur.slice(-3))); } catch {}
+}
+
+/* ---------- aviz ---------- */
+let avizCtl = null;
+$('#genAviz').onclick = async () => {
+  if (!sample) { $('#tplAviz').click(); return; }
+  const inc = S.items.filter(r => r.inDecont);
+  if (!inc.length) { $('#avizCount').textContent = 'Încarcă mai întâi actele.'; return; }
+  const p = S.profile, groups = C.groupByEvent(S);
+  const cats = C.catLabel(groups.flatMap(g => g.cats)).toLowerCase();
+  const evs = groups.map(g => g.eveniment).filter(Boolean);
+  const who = `${p.titlu || ''} ${p.prenume || ''} ${(p.nume || '').toUpperCase()}`.trim();
+  const prompt = `Redactează textul pentru secțiunea „AVIZ DE OPORTUNITATE” dintr-un memoriu justificativ pentru Grantul DEVELOP al Universității de Vest din Timișoara. Avizul arată de ce sunt necesari banii: ce aduce solicitarea cercetării, dezvoltării profesionale a solicitantului și universității.
+
+Date:
+Solicitant: ${who || 'solicitantul'} (${unitDesc()}, Universitatea de Vest din Timișoara).
+Domeniul de cercetare: ${domDesc() || 'nespecificat'}.
+Ce se solicită: ${cats || 'cheltuieli'}${evs.length ? `, pentru participarea la ${evs.join(' și ')}` : ''}.
+${S.memoriu.pubTitlu ? `Articol: „${S.memoriu.pubTitlu}”, jurnal ${S.memoriu.pubJurnal || ''}, ${S.memoriu.pubQ || ''}.\n` : ''}${S.memoriu.idei ? `Ce dorește solicitantul să sublinieze: ${S.memoriu.idei}\n` : ''}
+Iată un aviz bun, scris de un solicitant real, ca model de ton și structură (NU îl copia, adaptează-l la datele de mai sus):
+"""
+Pentru a sprijini dezvoltarea competențelor profesionale și alinierea la bunele practici internaționale din domeniul informaticii economice, se propune aprobarea următoarelor plăți:
+Taxele de participare, transportul și cazarea pentru asist. univ. drd. Gabriela MARIUȚAC, în vederea participării la conferințele internaționale IE2025 și TIMTED 2025.
+Participarea la aceste conferințe oferă asist. univ. drd. Gabriela MARIUȚAC oportunitatea de a-și consolida competențele de cercetare și de comunicare științifică, de a valorifica rezultatele proprii în contexte internaționale și de a se raporta critic la evoluțiile recente din domeniul informaticii economice. Totodată, implicarea activă în sesiunile științifice și în schimburile de idei din cadrul conferințelor va contribui la dezvoltarea unei perspective interdisciplinare, la identificarea de noi direcții de cercetare și la extinderea rețelei profesionale și academice. Prin aceste demersuri, asist. univ. drd. Gabriela MARIUȚAC nu doar își consolidează profilul profesional și vizibilitatea academică, ci contribuie și la creșterea prestigiului Universității de Vest din Timișoara, prin reprezentarea instituției în contexte științifice internaționale, facilitarea de noi colaborări și promovarea rezultatelor de cercetare realizate sub egida acesteia.
+Prin participarea la aceste evenimente, se facilitează alinierea la standardele internaționale de cercetare și inovare, precum și integrarea celor mai recente perspective, metodologii și instrumente în activitatea didactică și științifică a instituției.
+Sprijinind participarea la aceste conferințe internaționale, Universitatea de Vest din Timișoara consolidează cultura performanței academice și implicarea activă în evoluția domeniilor emergente, contribuind la dezvoltarea unei comunități academice conectate global și pregătite să susțină tranziția spre o societate digitală și sustenabilă.
+"""
+
+Cerințe:
+- Scrie natural, cursiv, ca un om, nu ca o listă: NU enumera actele, facturile, sumele sau furnizorii (fără Booking, bilete, numere de factură, lei). Numește cheltuielile doar pe tipuri, într-o singură frază (ex. „Taxele de participare, transportul și cazarea”), și evenimentele pe scurt (acronimul sau numele scurt).
+- Persoana a III-a, cu titlul și numele ca în model. Limba română cu diacritice corecte (ș, ț).
+- Aceeași structură ca modelul: fraza de deschidere care se încheie cu „se propune aprobarea următoarelor plăți:”, fraza cu ce se plătește, apoi 2-4 paragrafe despre beneficii pentru cercetare, profesie, activitatea didactică și universitate.
+- Între 250 și 340 de cuvinte, ca să încapă pe o pagină.
+- Nu folosi liniuța lungă „–” sau „—” deloc. Fără titlu, fără liste, fără Markdown. Paragrafele separate printr-un rând gol. Nu inventa lucrări, premii sau rezultate care nu sunt în date.
+Răspunde doar cu textul avizului.`;
+  avizCtl = new AbortController(); $('#genAviz').disabled = true; $('#stopAviz').hidden = false;
+  const ta = $('#aviz'), before = ta.value; ta.value = 'Claude scrie…';
+  try {
+    const { text } = await sample(prompt, { signal: avizCtl.signal, cache: false, onText: ({ text }) => { ta.value = text; } });
+    ta.value = text.trim().replace(/\s*[–—]\s*/g, ', ');
+  } catch (e) {
+    ta.value = e.text || before;
+    if (e.code !== 'cancelled') $('#avizCount').textContent = e.code === 'not_granted' ? 'Claude nu are permisiunea de a scrie aici.' : e.code === 'rate_limited' ? 'Prea multe cereri; încearcă peste câteva minute.' : 'Nu s-a putut genera textul; încearcă din nou.';
+  } finally { S.memoriu.aviz = ta.value; save(); countAviz(); $('#genAviz').disabled = false; $('#stopAviz').hidden = true; }
+};
+$('#stopAviz').onclick = () => avizCtl?.abort();
+$('#tplAviz').onclick = () => {
+  const p = S.profile, who = `${p.titlu || ''} ${p.prenume || ''} ${(p.nume || '').toUpperCase()}`.trim();
+  const groups = C.groupByEvent(S);
+  const pub = S.memoriu.mode === 'fac' && S.memoriu.pubTitlu ? S.memoriu.pubTitlu : '';
+  $('#aviz').value = C.avizTemplate({ domeniu: domDesc(), who, cats: groups.flatMap(g => g.cats), events: groups.map(g => g.eveniment).filter(Boolean), pub, jurnal: S.memoriu.pubJurnal, idei: S.memoriu.idei });
+  S.memoriu.aviz = $('#aviz').value; save(); countAviz();
+};
+
+/* ---------- descărcare ---------- */
+async function download(id) {
+  const note = $('#dlNote');
+  if (!TPL) { note.textContent = 'Șabloanele se încarcă încă.'; return; }
+  const t = C.totals(S);
+  if (t.missing) note.textContent = `Atenție: ${t.missing} rând(uri) fără curs; completează cursul manual.`;
+  try {
+    const blob = await C.buildDoc(JSZip, TPL, id, S);
+    const filename = C.DOCS[id].file(S).replace(/[^\w.\-ăâîșțĂÂÎȘȚ]/g, '_');
+    if (!downloads) {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      note.textContent = `${filename} descărcat.` + (window.claude ? ' Dacă nu apare, deschide versiunea independentă a aplicației.' : '');
+      return;
+    }
+    const r = await downloads.save({ filename, data: blob });
+    note.textContent = r.status === 'saved' ? `${filename} salvat.` : 'Fișier trimis.';
+  } catch (e) {
+    note.textContent = e && e.code === 'declined' ? 'Descărcare anulată.' : e && e.code === 'host_unavailable' ? 'Aplicația Claude de pe acest telefon nu poate salva fișiere; deschide pagina în browser.' : 'Nu s-a putut genera fișierul.';
+    console.error(e);
+  }
+}
+$('#dlDecont').onclick = () => download('decont');
+$('#dlMemoriu').onclick = () => download('memoriu');
+
+function aiNote() {
+  $('#genAviz').hidden = !sample;
+  $('#tplAviz').classList.toggle('pri', !sample);
+  $('#aiNote').textContent = sample
+    ? `Actele sunt citite de Claude${imgLimits ? ' (inclusiv PDF-uri scanate și poze)' : ''}. Prima citire îți cere permisiunea. Verifică datele extrase în tabel.`
+    : 'Actele se citesc automat în browser: PDF cu text, Word, e-Factura XML și, unde se poate, poze și scanări (OCR). Verifică fiecare rând în tabel și completează ce lipsește.';
+}
+
+/* ---------- șablon memoriu actualizabil ---------- */
+const BUILTIN = 'Memoriu justificativ GRANT DEVELOP 2026';
+let TPL_BUILTIN = null;
+const idb = (mode, fn) => new Promise((res, rej) => { const o = indexedDB.open('docautofill', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onerror = () => rej(o.error); o.onsuccess = () => { const tx = o.result.transaction('kv', mode); const r = fn(tx.objectStore('kv')); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); }; });
+async function docxFiles(blob) {
+  const z = await JSZip.loadAsync(blob), files = {};
+  for (const [n, f] of Object.entries(z.files)) { if (f.dir) continue; files[n] = /\.(xml|rels)$/.test(n) ? await f.async('string') : { b64: await f.async('base64') }; }
+  return files;
+}
+async function useMemoriuTemplate(blob, name, persist) {
+  const t = C.tagMemoriu(await docxFiles(blob));
+  TPL.memoriu = { files: t.files, parts: Object.assign({}, TPL_BUILTIN.parts, t.parts) };
+  $('#tplName').textContent = name.replace(/\.docx$/i, ''); $('#tplReset').hidden = false;
+  if (persist) { try { await idb('readwrite', st => st.put({ blob, name }, 'memoriuTpl')); } catch {} }
+}
+$('#tplUp').onclick = () => $('#tplFile').click();
+$('#tplFile').onchange = async () => {
+  const f = $('#tplFile').files[0]; $('#tplFile').value = ''; if (!f || !TPL) return;
+  try { await useMemoriuTemplate(f, f.name, true); $('#tplMsg').textContent = 'Șablonul nou e folosit de acum înainte. Descarcă memoriul și verifică-l o dată.'; $('#tplMsg').className = 'note'; }
+  catch (e) { $('#tplMsg').textContent = (e && e.message ? e.message + '. ' : '') + 'Rămâne șablonul anterior. Trimite-mi fișierul și îl adaptez.'; $('#tplMsg').className = 'note err'; }
+};
+$('#tplReset').onclick = async () => {
+  TPL.memoriu = TPL_BUILTIN; $('#tplName').textContent = BUILTIN; $('#tplReset').hidden = true; $('#tplMsg').textContent = '';
+  try { await idb('readwrite', st => st.delete('memoriuTpl')); } catch {}
+};
+
+/* ---------- pornire ---------- */
+bindFields(); syncMode(); countAviz(); render();
+(async () => {
+  try {
+    const E = window.__EMBED;
+    const [rt, tj] = E ? [E.rates, E.templates] : await Promise.all([fetch('rates.txt').then(r => r.text()), fetch('templates.json').then(r => r.json())]);
+    R.loadCompact(rt); TPL = tj; TPL_BUILTIN = tj.memoriu;
+    try { const saved = await idb('readonly', st => st.get('memoriuTpl')); if (saved?.blob) await useMemoriuTemplate(saved.blob, saved.name, false); } catch {}
+    try { for (const x of JSON.parse(localStorage.getItem(RKEY) || '[]')) R.loadXml(x); } catch {}
+    render();
+  } catch (e) { $('#dlNote').textContent = 'Nu s-au putut încărca șabloanele sau cursurile.'; }
+})();
+(async () => {
+  if (!window.claude || !window.claude.use) { aiNote(); return; }
+  claude.use('downloads').then(d => { downloads = d; });
+  sample = await claude.use('sample');
+  if (sample) { try { imgLimits = (await sample.limits()).images || null; } catch {} }
+  aiNote();
+})();
+}
+</script>
+</body>
+</html>
